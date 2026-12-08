@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  "name": "meridiantally",
+  "name": "numbers",
   "main": "worker.js",
   "compatibility_date": "2026-08-04",
   "workers_dev": true,
@@ -10,17 +10,17 @@
     "directory": "../public",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/", "/login", "/admin", "/admin.html", "/reports", "/security", "/security.html", "/api/*", "/sync/*", "/health"]
+    "run_worker_first": ["/", "/login", "/login.html", "/admin", "/admin.html", "/reports", "/security", "/security.html", "/api/*", "/sync/*", "/health"]
   },
   "durable_objects": {
     "bindings": [
-      { "name": "READINGS", "class_name": "ReadingsDurableObject" },
-      { "name": "PASSWORD_CRYPTO", "class_name": "PasswordCrypto" }
+      { "name": "READINGS", "class_name": "ReadingsDurableObject" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["ReadingsDurableObject"] },
-    { "tag": "v2", "new_sqlite_classes": ["PasswordCrypto"] }
+    { "tag": "v2", "new_sqlite_classes": ["PasswordCrypto"] },
+    { "tag": "v3", "deleted_classes": ["PasswordCrypto"] }
   ],
   "observability": {
     "logs": {

@@ -8,7 +8,7 @@ const token = 'a'.repeat(43);
 const digest = createHash('sha256').update(token).digest('hex');
 const url = 'https://app.example/sync/shared';
 
-function environment(session = { user_id: 42, expires_at: Date.now() + 60_000 }) {
+function environment(session = { user_id: 42, email: 'user@example.test', expires_at: Date.now() + 60_000 }) {
   const calls = [];
   return {
     calls,
@@ -35,7 +35,7 @@ function request(path = url, headers = {}) {
 
 test('authenticates, scopes and forwards an authorized websocket', async () => {
   const env = environment();
-  const response = await syncRequest(request(), env);
+  const response = await syncRequest(request(), env, 'user@example.test');
   assert.equal(await response.text(), 'forwarded');
   assert.equal(env.calls.find((call) => call[0] === 'bind')[1], digest);
   assert.equal(env.calls.find((call) => call[0] === 'object')[1], 'user:1');
@@ -46,25 +46,26 @@ test('authenticates, scopes and forwards an authorized websocket', async () => {
 });
 
 test('rejects invalid requests without reaching a durable object', async () => {
-  for (const [req, session, expected] of [
-    [request('https://app.example/sync/0'), { user_id: 42 }, 404],
-    [request(url, { Upgrade: 'other' }), { user_id: 42 }, 426],
-    [request(url, { Origin: 'https://other.example' }), { user_id: 42 }, 403],
-    [request(url, { Origin: '' }), { user_id: 42 }, 403],
-    [request(url, { Cookie: '' }), { user_id: 42 }, 401],
-    [request(url, { Cookie: `mt_sid=${token}; mt_sid=${token}` }), { user_id: 42 }, 401],
-    [request(), null, 401],
-    [request('https://app.example/sync/42'), { user_id: 42 }, 404]
+  for (const [req, session, expected, accessEmail] of [
+    [request('https://app.example/sync/0'), { user_id: 42 }, 404, 'user@example.test'],
+    [request(url, { Upgrade: 'other' }), { user_id: 42 }, 426, 'user@example.test'],
+    [request(url, { Origin: 'https://other.example' }), { user_id: 42 }, 403, 'user@example.test'],
+    [request(url, { Origin: '' }), { user_id: 42 }, 403, 'user@example.test'],
+    [request(url, { Cookie: '' }), { user_id: 42 }, 401, 'user@example.test'],
+    [request(url, { Cookie: `mt_sid=${token}; mt_sid=${token}` }), { user_id: 42 }, 401, 'user@example.test'],
+    [request(), null, 401, 'user@example.test'],
+    [request('https://app.example/sync/42'), { user_id: 42 }, 404, 'user@example.test'],
+    [request(), { user_id: 42 }, 401, null]
   ]) {
     const env = environment(session);
-    assert.equal((await syncRequest(req, env)).status, expected);
+    assert.equal((await syncRequest(req, env, accessEmail)).status, expected);
     assert.equal(env.calls.some((call) => call[0] === 'object'), false);
   }
 });
 
 test('checks expiry against the database on every new connection', async () => {
   const env = environment();
-  await syncRequest(request(), env);
+  await syncRequest(request(), env, 'user@example.test');
   assert.match(env.calls[0][1], /expires_at > \?/);
   assert.ok(Math.abs(Date.now() - env.calls[1][2]) < 1000);
 });

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-function setup({ api, role = 'admin', sharedReadings = false } = {}) {
+function setup({ api, role = 'admin', sharedReadings = false, authProvider } = {}) {
   const source = readFileSync(new URL('../public/js/admin-page.js', import.meta.url), 'utf8')
     .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '') +
-    '\nglobalThis.AdminPage = AdminPage; globalThis.Accounts = Accounts;';
+    '\nglobalThis.AdminPage = AdminPage; globalThis.Accounts = Accounts; globalThis.AddPerson = AddPerson;';
   const events = [], errors = [], redirects = [];
   const context = {
     Component: class {
@@ -24,7 +24,7 @@ function setup({ api, role = 'admin', sharedReadings = false } = {}) {
     console: { error: (...args) => errors.push(args) }
   };
   runInNewContext(source, context);
-  const profile = { id: 1, role, sharedReadings };
+  const profile = { id: 1, role, sharedReadings, authProvider };
   const page = new context.AdminPage({ profile, session: {}, onAdminDenied: () => events.push('denied') });
   return { page, context, profile, events, errors, redirects };
 }
@@ -69,6 +69,28 @@ test('create and remove refresh accounts and report failures', async () => {
   assert.equal(requests[1].path, '/admin/users');
   await page.removeUser({ id: 2, name: 'Member', email: 'member@example.test' });
   assert.equal(page.state.usersError, 'Cannot remove');
+});
+
+test('Cloudflare Access account creation does not request or submit a password', async () => {
+  const requests = [];
+  const { page, context, profile } = setup({
+    authProvider: 'cloudflare-access',
+    api: async (path, options) => { requests.push({ path, options }); return []; }
+  });
+  const panel = context.AddPerson({ busy: false, cloudflareAccess: true, onSubmit() {} });
+  const form = panel.children[1];
+  assert.equal(form.children.some((field) => field?.children?.some((child) => child?.props?.name === 'password')), false);
+  assert.match(panel.children[2].children[0], /Cloudflare Access/);
+
+  await page.addUser({
+    preventDefault() {},
+    currentTarget: {
+      entries: [['email', 'member@example.test'], ['name', 'Member'], ['role', 'member']],
+      reset() {}
+    }
+  });
+  assert.deepEqual(Object.keys(requests[0].options.body), ['email', 'name', 'role']);
+  assert.equal(profile.authProvider, 'cloudflare-access');
 });
 
 test('protected account removal controls are disabled', () => {

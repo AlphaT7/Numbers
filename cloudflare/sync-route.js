@@ -16,6 +16,7 @@ export async function hashToken(token) {
 export async function syncRequest(request, env, accessEmail) {
   const url = new URL(request.url);
   if (url.pathname !== '/sync/shared') return new Response('Not found', { status: 404 });
+  if (typeof accessEmail !== 'string' || !accessEmail.trim()) return new Response('Unauthorized', { status: 401 });
   if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
     return new Response('WebSocket upgrade required', { status: 426 });
   }
@@ -27,7 +28,7 @@ export async function syncRequest(request, env, accessEmail) {
       JOIN users u ON u.id=s.user_id WHERE s.id_hash = ? AND s.expires_at > ?`
   ).bind(await hashToken(token), Date.now()).first();
   if (!session) return new Response('Unauthorized', { status: 401 });
-  if (accessEmail && session.email.toLowerCase() !== accessEmail.trim().toLowerCase()) {
+  if (session.email.toLowerCase() !== accessEmail.trim().toLowerCase()) {
     return new Response('Forbidden', { status: 403 });
   }
   const id = env.READINGS.idFromName(`user:${await sharedReadingsId(env)}`);

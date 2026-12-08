@@ -3,10 +3,8 @@ import { createDurableObjectSqlStoragePersister } from 'tinybase/persisters/pers
 import { WsServerDurableObject } from 'tinybase/synchronizers/synchronizer-ws-server-durable-object';
 import { syncRequest } from './sync-route.js';
 import { attachSession, closeExpiredOrRevokedSockets, closeUntrackedSessions, expireSessions, filterSyncSockets, revokeSession, scheduleSessionExpiry, validateSessionMessage } from './sync-sessions.js';
-import { getAccessUser, getSession, handleApi, hasValidSession } from './api.js';
+import { getAccessUser, handleApi } from './api.js';
 import { withTransportSecurity } from './security-headers.js';
-
-export { PasswordCrypto } from './password-crypto.js';
 
 export class ReadingsDurableObject extends WsServerDurableObject {
   constructor(ctx, env) {
@@ -131,8 +129,11 @@ export class ReadingsDurableObject extends WsServerDurableObject {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const accessIdentity = await ctx.access?.getIdentity();
     const localDevelopment = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    const accessIdentity = await ctx.access?.getIdentity() ??
+      (localDevelopment && typeof env.CF_ACCESS_TEST_EMAIL === 'string'
+        ? { email: env.CF_ACCESS_TEST_EMAIL }
+        : null);
     if (!accessIdentity && !localDevelopment) {
       return withTransportSecurity(request, Response.json(
         { error: 'Cloudflare Access authentication is required.' },
@@ -161,7 +162,7 @@ async function handleRequest(request, env, accessIdentity) {
     }
   }
   if (url.pathname === '/health' && request.method === 'GET') return Response.json({ ok: true });
-  if (accessIdentity && url.pathname === '/login.html') {
+  if (url.pathname === '/login.html') {
     return Response.redirect(new URL('/', url), 302);
   }
   if (['/login', '/admin', '/reports', '/security'].includes(url.pathname)) {
@@ -170,12 +171,9 @@ async function handleRequest(request, env, accessIdentity) {
   }
   if (url.pathname === '/admin.html') {
     try {
-      const user = accessIdentity
-        ? await getAccessUser(accessIdentity, env.DB)
-        : await getSession(request, env.DB);
+      const user = accessIdentity ? await getAccessUser(accessIdentity, env.DB) : null;
       if (!user) {
-        if (accessIdentity) return Response.json({ error: 'Your Access email is not linked to an application account.' }, { status: 403 });
-        return new Response(null, { status: 302, headers: { location: new URL('/login.html', url).toString(), 'cache-control': 'no-store' } });
+        return Response.json({ error: 'Your Access email is not linked to an application account.' }, { status: 403 });
       }
       if (user.role !== 'admin') {
         return new Response(null, { status: 302, headers: { location: new URL('/', url).toString(), 'cache-control': 'no-store' } });
@@ -192,11 +190,8 @@ async function handleRequest(request, env, accessIdentity) {
   if (url.pathname === '/security.html') {
     try {
       const hasAccessUser = accessIdentity ? await getAccessUser(accessIdentity, env.DB) : null;
-      if (accessIdentity && !hasAccessUser) {
+      if (!hasAccessUser) {
         return Response.json({ error: 'Your Access email is not linked to an application account.' }, { status: 403 });
-      }
-      if (!accessIdentity && !await hasValidSession(request, env.DB)) {
-        return new Response(null, { status: 302, headers: { location: new URL('/login.html', url).toString(), 'cache-control': 'no-store' } });
       }
     } catch (error) {
       console.error('Cloudflare security page auth error', error);

@@ -32,7 +32,9 @@ function setup(overrides = {}) {
     console: { error: (...args) => errors.push(args) }
   };
   runInNewContext(source, context);
-  const page = new context.SettingsPage({ profile: { id: 'synthetic', email: 'user@example.com', role: 'member' }, session: {}, offline: false });
+  const page = new context.SettingsPage({ profile: {
+    id: 'synthetic', email: 'user@example.com', role: 'member', authProvider: overrides.authProvider
+  }, session: {}, offline: false });
   return { page, events, errors };
 }
 
@@ -48,6 +50,20 @@ test('settings adds and removes passkeys and clears the password', async () => {
   await page.removePasskey('key/1');
   assert.equal(events[1], '/passkeys/key%2F1');
   assert.equal(page.state.passkeyBusy, false);
+});
+
+test('Cloudflare Access settings do not expose passkey account sign-in controls', async () => {
+  let syncCalls = 0;
+  const { page } = setup({
+    authProvider: 'cloudflare-access',
+    syncPasskeys: async () => { syncCalls++; return []; }
+  });
+  assert.match(page.state.status, /Cloudflare Access/);
+  page.componentDidMount();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(syncCalls, 0);
+  assert.equal(page.state.supported, false);
+  page.componentWillUnmount();
 });
 
 test('passkey password form identifies the signed-in account for autofill', async () => {

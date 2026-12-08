@@ -53,7 +53,9 @@ export class SettingsPage extends Component {
   state = { installed: isInstalled(), installBusy: false, installMessage: isInstalled() ? 'Numbers is installed on this device.' : '',
     supported: false, passkeys: [], passkeyBusy: true, passkeyMessage: '',
     notificationSupported: notificationsSupported(), notificationEnabled: false, notificationBusy: true, notificationMessage: '',
-    status: this.props.offline ? 'Connect to the internet to manage sign-in methods.' : '' };
+    status: this.props.profile.authProvider === 'cloudflare-access'
+      ? 'Sign-in is managed by Cloudflare Access.'
+      : this.props.offline ? 'Connect to the internet to manage sign-in methods.' : '' };
 
   componentDidMount() {
     this.removeNavigation = showNavigation(this.props.profile.role);
@@ -64,7 +66,7 @@ export class SettingsPage extends Component {
     this.removeInstallListener = watchInstall(() => {
       if (!this.disposed) this.setState({ installed: true, installMessage: 'Numbers is installed on this device.' });
     });
-    this.initializePasskeys();
+    if (this.props.profile.authProvider !== 'cloudflare-access') this.initializePasskeys();
     this.initializeNotifications();
   }
 
@@ -194,7 +196,8 @@ export class SettingsPage extends Component {
           onChange: (event) => this.changeNotifications(event) }),
         h(InstallPanel, { installed: this.state.installed, busy: this.state.installBusy, message: this.state.installMessage,
           onInstall: () => this.install() }),
-        this.state.supported && h(PasskeyPanel, { email: this.props.profile.email, passkeys: this.state.passkeys, busy: this.state.passkeyBusy,
+        this.props.profile.authProvider !== 'cloudflare-access' && this.state.supported &&
+          h(PasskeyPanel, { email: this.props.profile.email, passkeys: this.state.passkeys, busy: this.state.passkeyBusy,
           message: this.state.passkeyMessage, onSubmit: (event) => this.addPasskey(event), onRemove: (id) => this.removePasskey(id) })))
     ];
   }

@@ -1,10 +1,10 @@
-// Interactive: asks for the details, hashes the password, and prints an INSERT statement.
-// It never touches the database. Run the printed SQL yourself (for example with the sqlite3 command line tool).
-// Everything prints to the screen. To also save the SQL: node scripts/create-user-sql.js --out new-user.sql
+// Interactive: prints an INSERT for a password-backed SQLite account, or an Access account with --cloudflare.
+// It never touches the database. To save the SQL: node scripts/create-user-sql.js --out new-user.sql
 import readline from 'node:readline';
 import { writeFileSync } from 'node:fs';
 import { hashPassword } from '../server/crypto.js';
 
+const cloudflareAccess = process.argv.includes('--cloudflare');
 const say = (s = '') => process.stdout.write(s + '\n');
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: process.stdin.isTTY });
 
@@ -32,22 +32,22 @@ const quote = (s) => "'" + s.replaceAll("'", "''") + "'";            // SQL stri
 const email = (await ask('Email: ')).trim().toLowerCase();
 const name = (await ask('Display name: ')).trim();
 const roleInput = (await ask('Role (admin/member) [member]: ')).trim().toLowerCase() || 'member';
-const password = await secret('Password (10+ characters): ');
-const again = await secret('Repeat password: ');
+const password = cloudflareAccess ? '' : await secret('Password (10+ characters): ');
+const again = cloudflareAccess ? '' : await secret('Repeat password: ');
 rl.close();
 
 const problems = [];
 if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) problems.push('Enter a valid email address.');
 if (!name) problems.push('Enter a display name.');
 if (!['admin', 'member'].includes(roleInput)) problems.push('Role must be admin or member.');
-if (password.length < 10) problems.push('Password must be at least 10 characters.');
-if (password !== again) problems.push('The two passwords do not match.');
+if (!cloudflareAccess && password.length < 10) problems.push('Password must be at least 10 characters.');
+if (!cloudflareAccess && password !== again) problems.push('The two passwords do not match.');
 if (problems.length) { problems.forEach((p) => say('Error: ' + p)); process.exit(1); }
 
-const hash = await hashPassword(password);
-const sql = `INSERT INTO users (email, display_name, password_hash, role, created_at)
-VALUES (${quote(email)}, ${quote(name)}, ${quote(hash)}, ${quote(roleInput)}, CAST(strftime('%s','now') AS INTEGER) * 1000);`;
-say('\nRun this SQL against the SQLite database:\n');
+const sql = cloudflareAccess
+  ? `INSERT INTO users (email, display_name, role, created_at)\nVALUES (${quote(email)}, ${quote(name)}, ${quote(roleInput)}, CAST(strftime('%s','now') AS INTEGER) * 1000);`
+  : `INSERT INTO users (email, display_name, password_hash, role, created_at)\nVALUES (${quote(email)}, ${quote(name)}, ${quote(await hashPassword(password))}, ${quote(roleInput)}, CAST(strftime('%s','now') AS INTEGER) * 1000);`;
+say(`\nRun this SQL against the ${cloudflareAccess ? 'Cloudflare D1' : 'SQLite'} database:\n`);
 say(sql);
 const out = process.argv[process.argv.indexOf('--out') + 1];
 if (process.argv.includes('--out') && out) { writeFileSync(out, sql + '\n'); say(`\nAlso saved to ${out}`); }

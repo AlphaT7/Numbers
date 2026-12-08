@@ -19,17 +19,18 @@ function Accounts({ users, profile, busy, error, onRemove }) {
     }))));
 }
 
-function AddPerson({ busy, showPassword, onShowPassword, onSubmit, error }) {
+function AddPerson({ busy, showPassword, onShowPassword, onSubmit, error, cloudflareAccess }) {
   return h('section', { class: 'panel' }, h('h2', null, 'Add a person'),
     h('form', { id: 'add', class: 'row', onSubmit },
       h('label', null, 'Email ', h('input', { name: 'email', type: 'email', required: true })),
       h('label', null, 'Name ', h('input', { name: 'name', required: true })),
-      h('label', null, 'Password (10+ characters) ', h('input', { id: 'new-password', name: 'password',
+      !cloudflareAccess && h('label', null, 'Password (10+ characters) ', h('input', { id: 'new-password', name: 'password',
         type: showPassword ? 'text' : 'password', minlength: 10, autocomplete: 'new-password',
         autocapitalize: 'off', spellcheck: 'false', required: true })),
-      h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: showPassword, onChange: onShowPassword }), ' Show password'),
+      !cloudflareAccess && h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: showPassword, onChange: onShowPassword }), ' Show password'),
       h('label', null, 'Role ', h('select', { name: 'role' }, h('option', null, 'member'), h('option', null, 'admin'))),
       h('button', { class: 'primary', type: 'submit', disabled: busy }, 'Create account')),
+    cloudflareAccess && h('p', { class: 'muted' }, 'The email must be allowed by your Cloudflare Access application.'),
     h('p', { class: 'error', id: 'err', role: 'alert' }, error));
 }
 
@@ -125,6 +126,7 @@ export class AdminPage extends Component {
           : [h(Accounts, { users: this.state.users, profile: this.props.profile, busy: this.state.busy, error: this.state.usersError,
               onRemove: (user) => this.removeUser(user) }),
             h(AddPerson, { busy: this.state.busy, showPassword: this.state.showPassword, error: this.state.addError,
+            cloudflareAccess: this.props.profile.authProvider === 'cloudflare-access',
               onShowPassword: (event) => this.setState({ showPassword: event.currentTarget.checked }),
               onSubmit: (event) => this.addUser(event) })])
     ];

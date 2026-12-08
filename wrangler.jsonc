@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "meridiantally",
+  "name": "numbers",
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-08-04",
   "workers_dev": true,
@@ -14,13 +14,13 @@
   },
   "durable_objects": {
     "bindings": [
-      { "name": "READINGS", "class_name": "ReadingsDurableObject" },
-      { "name": "PASSWORD_CRYPTO", "class_name": "PasswordCrypto" }
+      { "name": "READINGS", "class_name": "ReadingsDurableObject" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["ReadingsDurableObject"] },
-    { "tag": "v2", "new_sqlite_classes": ["PasswordCrypto"] }
+    { "tag": "v2", "new_sqlite_classes": ["PasswordCrypto"] },
+    { "tag": "v3", "deleted_classes": ["PasswordCrypto"] }
   ],
   "observability": {
     "logs": {
