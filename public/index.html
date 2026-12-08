@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · Numbers</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <link id="report-style" rel="stylesheet" href="/css/reports.css" media="not all">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#f1f7f3">
+</head>
+
+<body class="dashboard-page">
+  <div id="lock" class="lock" role="dialog" aria-modal="true" aria-labelledby="lock-h" hidden>
+    <div class="panel lock-panel">
+      <div class="lock-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="10" width="16" height="11" rx="2" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+        </svg>
+      </div>
+      <h2 id="lock-h">Numbers is locked</h2>
+      <p class="muted">You're offline. Confirm it's you to see your readings.</p>
+      <button id="unlock" class="action-button primary" type="button">Unlock with fingerprint or face</button>
+      <p class="error" id="lock-err" role="alert"></p>
+    </div>
+  </div>
+
+  <div id="app"></div>
+  <div id="dashboard-root"></div>
+  <template id="dashboard-template">
+  <header class="dashboard-header">
+    <a class="brand" href="/" aria-label="Numbers dashboard">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12h4l3-7 4 14 3-7h4" />
+        </svg>
+      </span>
+      <span class="brand-copy">
+        <span class="brand-name">Numbers</span>
+        <span class="brand-byline">Developed by Winters Webs</span>
+      </span>
+    </a>
+    <div class="header-actions">
+      <button class="signout-button" id="logout" type="button">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 17l5-5-5-5M15 12H3" />
+          <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+        </svg>
+        <span>Sign out</span>
+      </button>
+    </div>
+  </header>
+
+  <p id="logout-err" class="logout-error error" role="alert"></p>
+  <p id="passkey-sync-err" class="logout-error error" role="alert"></p>
+  <main class="dashboard-main">
+    <section class="overview" id="overview" aria-labelledby="page-title">
+      <div class="overview-copy">
+        <div class="eyebrow"><span class="eyebrow-dot"></span><span id="greeting">Your glucose overview</span></div>
+        <h1 id="page-title">Metabolic Flow</h1>
+      </div>
+      <div class="connection-pill" data-connection="pending" aria-live="polite">
+        <span class="connection-dot" aria-hidden="true"></span>
+        <span id="status" role="status">Connecting…</span>
+      </div>
+    </section>
+
+    <section class="metrics-section" aria-label="Reading summary for the last 30 days">
+      <dl class="stats" id="stats">
+        <p class="muted">Loading your reading summary…</p>
+      </dl>
+    </section>
+
+    <div class="dashboard-grid">
+      <section class="dashboard-card quick-card" id="quick-log" aria-labelledby="add-h">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">Quick log</p>
+            <h2 id="add-h">Add a reading</h2>
+          </div>
+          <span class="heading-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12h4l3-7 4 14 3-7h4" />
+            </svg>
+          </span>
+        </div>
+        <form id="add" class="reading-form">
+          <label class="form-field">
+            <span>Blood sugar <span class="field-unit">(mg/dL)</span></span>
+            <input name="value" type="number" inputmode="numeric" min="20" max="600" placeholder="e.g. 110" required>
+          </label>
+          <label class="form-field">
+            <span>When</span>
+            <input name="when" type="datetime-local" required>
+          </label>
+          <label class="form-field">
+            <span>Notes <span class="field-unit">(optional)</span></span>
+            <textarea name="notes" rows="3" placeholder="Add a note about this reading"></textarea>
+          </label>
+          <button class="action-button primary save-button" type="submit">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14m-7-7h14" />
+            </svg>
+            <span>Save reading</span>
+          </button>
+        </form>
+        <p class="error form-error" id="add-err" role="alert"></p>
+      </section>
+
+      <section class="dashboard-card chart-card" id="trends" aria-labelledby="chart-h">
+        <div class="section-heading chart-heading">
+          <div>
+            <p class="section-kicker">Your recent trends</p>
+            <h2 id="chart-h">Sugar levels</h2>
+          </div>
+          <span class="period-pill">Last 30 days</span>
+        </div>
+        <div class="key" aria-label="Chart legend">
+          <span class="am">Morning</span>
+          <span class="pm">Evening</span>
+          <span class="muted">Shaded band is your target range</span>
+        </div>
+        <div class="chart-controls">
+          <button class="action-button secondary-button chart-zoom" id="chart-zoom" type="button" aria-pressed="false" aria-controls="scroll" disabled>Show all 30 days</button>
+        </div>
+        <div class="scroll chart-scroll" id="scroll" tabindex="0" aria-label="Blood sugar chart, scrolls sideways">
+          <canvas id="chart-axis" class="chart-axis" aria-hidden="true"></canvas>
+          <canvas id="chart" height="320"></canvas>
+        </div>
+      </section>
+
+    </div>
+
+    <section class="dashboard-card readings-card" id="reading-history" aria-labelledby="history-h" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">Your records</p>
+          <h2 id="history-h">Reading history</h2>
+        </div>
+      </div>
+      <p class="muted readings-help">Edit or delete any saved reading. Changes made offline sync when you reconnect.</p>
+      <div class="reading-transfer">
+        <div class="reading-actions">
+          <button class="action-button secondary-button" id="export-readings" type="button">Export JSON</button>
+          <button class="action-button secondary-button" id="choose-readings-import" type="button">Import JSON</button>
+          <input id="readings-import-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <p class="muted">Import adds readings without replacing or deleting existing records.</p>
+        <p class="error" id="reading-transfer-error" role="alert"></p>
+        <p class="muted" id="reading-transfer-status" role="status" aria-live="polite"></p>
+      </div>
+      <form class="reading-form edit-reading-form" id="edit-reading" hidden>
+        <h3>Edit reading</h3>
+        <label class="form-field">
+          <span>Blood sugar <span class="field-unit">(mg/dL)</span></span>
+          <input name="value" type="number" inputmode="numeric" min="20" max="600" required>
+        </label>
+        <label class="form-field">
+          <span>When</span>
+          <input name="when" type="datetime-local" required>
+        </label>
+        <label class="form-field">
+          <span>Context</span>
+          <select name="context">
+            <option value="">None</option>
+            <option>Fasting</option>
+            <option>Before meal</option>
+            <option>After meal</option>
+            <option>Bedtime</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>Notes <span class="field-unit">(optional)</span></span>
+          <textarea name="notes" rows="3" placeholder="Add a note about this reading"></textarea>
+        </label>
+        <div class="reading-actions">
+          <button class="action-button primary" type="submit">Save changes</button>
+          <button class="action-button secondary-button" id="cancel-edit" type="button">Cancel</button>
+        </div>
+      </form>
+      <p class="error" id="history-error" role="alert"></p>
+      <p class="muted" id="history-empty" hidden>No readings saved yet.</p>
+      <ul class="readings-list" id="readings-list" aria-label="Saved readings"></ul>
+      <div id="history-load-sentinel" class="history-load-sentinel" aria-hidden="true"></div>
+      <p class="muted history-loading" id="history-loading" role="status" aria-live="polite"></p>
+      <button class="action-button secondary-button history-load-more" id="history-load-more" type="button" hidden>Load more readings</button>
+    </section>
+
+    <footer class="dashboard-footer">Numbers · A private blood sugar log</footer>
+  </main>
+  </template>
+
+  <script src="/js/vendor/chart.umd.js"></script>
+  <script type="module" src="/js/protected-admin-spa.js?dashboard=1"></script>
+</body>
+
+</html>

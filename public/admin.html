@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Users · Numbers</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <link id="report-style" rel="stylesheet" href="/css/reports.css" media="not all">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#f1f7f3">
+</head>
+<body class="dashboard-page admin-page">
+  <div id="lock" class="lock" role="dialog" aria-modal="true" aria-labelledby="lock-h" hidden>
+    <div class="panel lock-panel">
+      <h2 id="lock-h">Numbers is locked</h2>
+      <p class="muted">You're offline. Confirm it's you to continue.</p>
+      <button id="unlock" class="action-button primary" type="button">Unlock with fingerprint or face</button>
+      <p class="error" id="lock-err" role="alert"></p>
+    </div>
+  </div>
+  <div id="app"></div>
+  <div id="dashboard-root"></div>
+  <noscript>JavaScript is required to manage users.</noscript>
+  <script src="/js/vendor/chart.umd.js"></script>
+  <script type="module" src="/js/protected-admin-spa.js?dashboard=1"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "Numbers",
+  "short_name": "Numbers",
+  "description": "A private blood sugar log.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f1f7f3",
+  "theme_color": "#f1f7f3",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

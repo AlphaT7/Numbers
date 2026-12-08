@@ -1,0 +1,37 @@
+{
+  "name": "numbers",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "A blood sugar logging system. Fastify + SQLite on the server, TinyBase + IndexedDB in the browser.",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --env-file-if-exists=.env --watch server/index.js",
+    "create-user": "node scripts/create-user.js",
+    "create-user-sql": "node scripts/create-user-sql.js",
+    "vendor": "node scripts/vendor.js",
+    "cloudflare:dev": "node scripts/cloudflare.js dev",
+    "cloudflare:check": "node scripts/cloudflare.js check",
+    "cloudflare:deploy": "node scripts/cloudflare.js deploy",
+    "cloudflare:db": "node scripts/cloudflare.js db",
+    "deploy": "wrangler deploy",
+    "preview": "wrangler dev"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "wrangler": "^4.162.0"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/static": "^10.1.8",
+    "fastify": "^5.12.7",
+    "preact": "^11.2.0",
+    "preact-iso": "^2.12.2",
+    "tinybase": "^10.0.1",
+    "ws": "^8.21.3"
+  }
+}
