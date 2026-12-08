@@ -13,7 +13,7 @@ function environment(session = { user_id: 42, email: 'user@example.test', expire
   return {
     calls,
     SHARED_READINGS_SOURCE_ID: '1',
-    DB: { prepare(sql) {
+    numbers: { prepare(sql) {
       calls.push(['query', sql]);
       return { bind(...args) {
         calls.push(['bind', ...args]);

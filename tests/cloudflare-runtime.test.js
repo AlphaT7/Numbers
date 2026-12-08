@@ -30,13 +30,13 @@ test('local Worker requires Access for APIs and rejects the retired sign-in rout
     delete config.$schema;
     config.main = join(root, 'cloudflare', config.main);
     config.assets.directory = join(root, 'public');
-    config.d1_databases = [{ binding: 'DB', database_name: 'synthetic', database_id: '00000000-0000-0000-0000-000000000001' }];
+    config.d1_databases = [{ binding: 'numbers', database_name: 'synthetic', database_id: '00000000-0000-0000-0000-000000000001' }];
     config.vars = { SHARED_READINGS_SOURCE_ID: '1', CF_ACCESS_TEST_EMAIL: 'admin@example.test' };
     const configPath = join(temporary, 'wrangler.json');
     const state = join(temporary, 'state');
     await writeFile(configPath, JSON.stringify(config));
     const execute = (...args) => {
-      const result = spawnSync(process.execPath, [wrangler, 'd1', 'execute', 'DB', '--local',
+      const result = spawnSync(process.execPath, [wrangler, 'd1', 'execute', 'synthetic', '--local',
         '--config', configPath, '--persist-to', state, ...args], { cwd: root, encoding: 'utf8' });
       assert.equal(result.status, 0, result.stderr || result.stdout);
     };

@@ -13,21 +13,21 @@ if (mode === 'db' && (forwarded.includes('--local') === forwarded.includes('--re
   throw new Error('Specify exactly one of --local or --remote for D1 operations.');
 }
 
+const config = JSON.parse(await readFile(join(cloudflare, 'wrangler.jsonc'), 'utf8'));
 let content = process.env.CLOUDFLARE_D1_BINDING;
 if (content === undefined) {
   try {
     content = await readFile(join(cloudflare, '.env'), 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') throw new Error('Provide CLOUDFLARE_D1_BINDING or create cloudflare/.env; see the README.');
-    throw error;
+    if (error.code !== 'ENOENT') throw error;
   }
 }
-const binding = parseD1Binding(content);
+if (content !== undefined) config.d1_databases = [parseD1Binding(content)];
+const binding = config.d1_databases?.find((entry) => entry.binding === 'numbers');
+if (!binding) throw new Error('Wrangler configuration must define the numbers D1 binding.');
 if (mode === 'dev' && process.env.CLOUDFLARE_D1_REMOTE === '1') binding.remote = true;
-const config = JSON.parse(await readFile(join(cloudflare, 'wrangler.jsonc'), 'utf8'));
 config.main = join(cloudflare, config.main);
 config.assets.directory = resolve(cloudflare, config.assets.directory);
-config.d1_databases = [binding];
 delete config.$schema;
 const temporaryRoot = join(cloudflare, '.wrangler');
 await mkdir(temporaryRoot, { recursive: true });
@@ -41,7 +41,7 @@ try {
     args = ['deploy', '--config', configPath];
     if (mode === 'check') args.push('--dry-run', '--outdir', join(temporary, 'build'));
   } else {
-    args = mode === 'dev' ? ['dev'] : ['d1', 'execute', 'DB'];
+    args = mode === 'dev' ? ['dev'] : ['d1', 'execute', binding.database_name];
     args.push('--config', configPath);
     if ((mode === 'dev' || forwarded.includes('--local')) &&
         !forwarded.some((arg) => arg === '--persist-to' || arg.startsWith('--persist-to='))) {

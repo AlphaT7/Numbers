@@ -12,6 +12,13 @@
     "html_handling": "none",
     "run_worker_first": ["/", "/login", "/login.html", "/admin", "/admin.html", "/reports", "/reports.html", "/security", "/security.html", "/api/*", "/sync/*", "/health"]
   },
+  "d1_databases": [
+    {
+      "binding": "numbers",
+      "database_name": "numbers",
+      "database_id": "6272b2ec-30e8-4876-9f87-2fa255501b47"
+    }
+  ],
   "durable_objects": {
     "bindings": [
       { "name": "READINGS", "class_name": "ReadingsDurableObject" }

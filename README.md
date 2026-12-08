@@ -100,21 +100,22 @@ stylesheet in `public/login.html`.
 Production hardening and actual Cloudflare Free CPU and usage limits still need
 validation. Do not deploy it for users or store real readings in it yet.
 
-The Worker reads its D1 binding from the `CLOUDFLARE_D1_BINDING` build
-environment variable when set, or otherwise from the ignored `cloudflare/.env`
-file. Both use a JSON configuration fragment, not dotenv syntax:
+Both Wrangler configurations define the D1 binding as `numbers`, using the
+database name `numbers` and the supplied database ID. The ID is resource
+metadata, not a secret. The Cloudflare helper uses this checked-in configuration
+by default; it also accepts an optional `CLOUDFLARE_D1_BINDING` environment
+override or ignored `cloudflare/.env` JSON fragment (not dotenv syntax):
 
 ```json
 "d1_databases": [{
-  "binding": "DB",
-  "database_name": "your-database-name",
-  "database_id": "00000000-0000-0000-0000-000000000000"
+  "binding": "numbers",
+  "database_name": "numbers",
+  "database_id": "6272b2ec-30e8-4876-9f87-2fa255501b47"
 }]
 ```
 
-The Cloudflare commands load the fragment into a
-temporary Wrangler configuration; the database ID is not copied into tracked
-files. Local development uses a simulated D1 database by default, stored under
+Optional overrides are loaded into a temporary Wrangler configuration. Local
+development uses a simulated D1 database by default, stored under
 `cloudflare/.wrangler/state`. Initialize a **fresh local** database and create
 its first administrator:
 
@@ -162,10 +163,9 @@ the commands above.
 The Worker configuration names the app `numbers` and enables its
 `workers.dev` address. In **Workers & Pages > numbers > Settings > Builds**,
 set the repository root directory to the repository root and the deploy command
-to `npm run cloudflare:deploy` rather than `npx wrangler deploy`. Set
-`CLOUDFLARE_D1_BINDING` as a **build secret** to the same JSON fragment as the
-local `cloudflare/.env` file. Do not commit the fragment or share it in build
-logs. Build secrets are separate from Worker runtime secrets.
+to `npm run cloudflare:deploy` rather than `npx wrangler deploy`. The D1
+binding is already in the checked-in Wrangler config, so do not configure a
+D1 build secret.
 
 Push these changes to the configured production branch, then trigger or wait for
 a build and check its deployment status. The deploy command will replace the

@@ -11,7 +11,7 @@ export class ReadingsDurableObject extends WsServerDurableObject {
     super(ctx, env);
     this.runtimeCtx = ctx;
     this.ctx = filterSyncSockets(ctx);
-    this.db = env.DB;
+    this.db = env.numbers;
     this.runtimeCtx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS mt_session_revocations (
       id_hash TEXT PRIMARY KEY,
       expires_at INTEGER NOT NULL
@@ -171,7 +171,7 @@ async function handleRequest(request, env, accessIdentity) {
   }
   if (url.pathname === '/admin.html') {
     try {
-      const user = accessIdentity ? await getAccessUser(accessIdentity, env.DB) : null;
+      const user = accessIdentity ? await getAccessUser(accessIdentity, env.numbers) : null;
       if (!user) {
         return Response.json({ error: 'Your Access email is not linked to an application account.' }, { status: 403 });
       }
@@ -189,7 +189,7 @@ async function handleRequest(request, env, accessIdentity) {
   }
   if (url.pathname === '/security.html') {
     try {
-      const hasAccessUser = accessIdentity ? await getAccessUser(accessIdentity, env.DB) : null;
+      const hasAccessUser = accessIdentity ? await getAccessUser(accessIdentity, env.numbers) : null;
       if (!hasAccessUser) {
         return Response.json({ error: 'Your Access email is not linked to an application account.' }, { status: 403 });
       }
@@ -203,7 +203,7 @@ async function handleRequest(request, env, accessIdentity) {
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
   if (url.pathname === '/' || url.pathname === '/index.html') {
-    if (accessIdentity && !await getAccessUser(accessIdentity, env.DB)) {
+    if (accessIdentity && !await getAccessUser(accessIdentity, env.numbers)) {
       return Response.json({ error: 'Your Access email is not linked to an application account.' }, { status: 403 });
     }
     if (url.pathname === '/') {

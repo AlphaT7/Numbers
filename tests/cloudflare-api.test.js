@@ -12,7 +12,7 @@ const revokedSessions = [];
 let revokeStatus = 204;
 const env = {
   SHARED_READINGS_SOURCE_ID: '1',
-  DB: { prepare(query) {
+  numbers: { prepare(query) {
     return { bind(...args) {
       const statement = db.prepare(query);
       return {

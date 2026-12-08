@@ -49,7 +49,7 @@ async function body(request, shape) {
 const str = (max, min = 0, optional = false) => ({ type: 'string', max, min, optional });
 
 export async function handleApi(request, env, accessIdentity) {
-  const db = env.DB, url = new URL(request.url), path = url.pathname, method = request.method;
+  const db = env.numbers, url = new URL(request.url), path = url.pathname, method = request.method;
   const secure = url.protocol === 'https:';
   if (typeof accessIdentity?.email !== 'string' || !accessIdentity.email.trim()) {
     return error('Sign in through Cloudflare Access.', 401);

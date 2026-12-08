@@ -23,7 +23,7 @@ export async function syncRequest(request, env, accessEmail) {
   if (request.headers.get('Origin') !== url.origin) return new Response('Forbidden', { status: 403 });
   const token = sessionCookie(request.headers.get('Cookie') || '');
   if (!token) return new Response('Unauthorized', { status: 401 });
-  const session = await env.DB.prepare(
+  const session = await env.numbers.prepare(
     `SELECT s.user_id, s.expires_at, u.email FROM sessions s
       JOIN users u ON u.id=s.user_id WHERE s.id_hash = ? AND s.expires_at > ?`
   ).bind(await hashToken(token), Date.now()).first();

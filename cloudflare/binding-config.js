@@ -11,11 +11,11 @@ export function parseD1Binding(content) {
   const binding = config.d1_databases[0];
   if (!binding || typeof binding !== 'object' || Array.isArray(binding) ||
       Object.keys(binding).some((key) => !['binding', 'database_name', 'database_id'].includes(key)) ||
-      binding.binding !== 'DB' ||
+      binding.binding !== 'numbers' ||
       typeof binding.database_name !== 'string' || !binding.database_name.trim() ||
       typeof binding.database_id !== 'string' ||
       !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(binding.database_id)) {
-    throw new Error('D1 binding must specify binding DB, a database_name, and a valid database_id.');
+    throw new Error('D1 binding must specify binding numbers, a database_name, and a valid database_id.');
   }
-  return { binding: 'DB', database_name: binding.database_name, database_id: binding.database_id };
+  return { binding: 'numbers', database_name: binding.database_name, database_id: binding.database_id };
 }
