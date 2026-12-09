@@ -6,7 +6,7 @@ const items = [
   { label: 'Reports', path: '/reports.html', icon: '<path d="M5 3h10l4 4v14H5zM15 3v4h4M8 17v-3m4 3v-6m4 6V9" />' }
 ];
 
-export function showNavigation(role) {
+export function showNavigation(role, onQuickLog) {
   const brand = document.querySelector('.dashboard-header .brand');
   let onBrandClick;
   if (brand && (location.pathname === '/' || location.pathname === '/index.html')) {
@@ -26,7 +26,11 @@ export function showNavigation(role) {
     link.href = item.path;
     if (item.path.startsWith('/#')) {
       link.addEventListener('click', (event) => {
-        if (location.pathname === '/' || location.pathname === '/index.html') event.stopPropagation();
+        if (location.pathname === '/' || location.pathname === '/index.html') {
+          if (item.path === '/#quick-log' && !event.defaultPrevented && !event.ctrlKey && !event.metaKey &&
+              !event.shiftKey && !event.altKey && (event.button == null || event.button === 0)) onQuickLog?.();
+          event.stopPropagation();
+        }
       });
     }
     link.innerHTML = `<svg aria-hidden="true" viewBox="${item.viewBox || '0 0 24 24'}" fill="none" stroke="currentColor" stroke-width="${item.viewBox ? '3.6' : '1.8'}" stroke-linecap="round" stroke-linejoin="round">${item.icon}</svg><span>${item.label}</span>`;

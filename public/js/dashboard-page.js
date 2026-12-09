@@ -28,7 +28,7 @@ function Metrics({ readings, points, target }) {
     h('div', { key: label }, h('dt', null, label), h('dd', null, value))));
 }
 
-function AddReading({ onSubmit, error }) {
+function AddReading({ onSubmit, error, whenRef }) {
   return h('section', { class: 'dashboard-card quick-card', id: 'quick-log', 'aria-labelledby': 'add-h' },
     h('div', { class: 'section-heading' },
       h('div', null, h('p', { class: 'section-kicker' }, 'Quick log'), h('h2', { id: 'add-h' }, 'Add a reading')),
@@ -39,7 +39,7 @@ function AddReading({ onSubmit, error }) {
       h('label', { class: 'form-field' }, h('span', null, 'Blood sugar ', h('span', { class: 'field-unit' }, '(mg/dL)')),
         h('input', { name: 'value', type: 'number', inputmode: 'numeric', min: 20, max: 600, placeholder: 'e.g. 110', required: true })),
       h('label', { class: 'form-field' }, h('span', null, 'When'),
-        h('input', { name: 'when', type: 'datetime-local', defaultValue: localInputTime(new Date()), required: true })),
+        h('input', { name: 'when', type: 'datetime-local', defaultValue: localInputTime(new Date()), required: true, ref: whenRef })),
       h('label', { class: 'form-field' }, h('span', null, 'Notes ', h('span', { class: 'field-unit' }, '(optional)')),
         h('textarea', { name: 'notes', rows: 3, placeholder: 'Add a note about this reading' })),
       h('button', { class: 'action-button primary save-button', type: 'submit' },
@@ -151,7 +151,7 @@ export class DashboardPage extends Component {
 
   componentDidMount() {
     const { profile, session, subscribeStatus } = this.props;
-    this.removeNavigation = showNavigation(profile.role);
+    this.removeNavigation = showNavigation(profile.role, () => { this.addWhen.value = localInputTime(new Date()); });
     wireSignOut(() => session, this.props.onSignOutBusy);
     if (!this.props.offline && profile.authProvider !== 'cloudflare-access') syncPasskeys(profile.id).catch((error) => {
       if (!this.disposed) this.setState({ passkeyError: `Unable to update offline sign-in: ${error.message}` });
@@ -298,7 +298,7 @@ export class DashboardPage extends Component {
             h('span', { id: 'status', role: 'status' }, this.state.status === 'online' ? 'Synced' : 'Offline. Readings are saved on this device and will sync when you reconnect'))),
         h('section', { class: 'metrics-section', 'aria-label': 'Reading summary for the last 30 days' }, h(Metrics, { readings: recent, points, target })),
         h('div', { class: 'dashboard-grid' },
-          h(AddReading, { onSubmit: (event) => this.add(event), error: this.state.addError }),
+          h(AddReading, { onSubmit: (event) => this.add(event), error: this.state.addError, whenRef: (node) => { this.addWhen = node; } }),
           h(TrendChart, { labels, points, target, revision: this.state.revision })),
         h(ReadingHistory, { readings: this.readings, count: this.state.visibleCount, editing: this.state.editing, error: this.state.historyError,
           transferError: this.state.transferError, transferStatus: this.state.transferStatus,

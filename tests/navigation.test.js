@@ -71,6 +71,19 @@ test('section links remain native on the dashboard but are routable from reports
   }
 });
 
+test('add reading refreshes the form on repeated dashboard activation only', () => {
+  for (const path of ['/', '/index.html', '/reports.html']) {
+    const { document } = setup(path, '#quick-log');
+    let calls = 0;
+    showNavigation('member', () => calls++);
+    const link = document.body.children[0].children.find((item) => item.hash === '#quick-log');
+    link.click({ stopPropagation() {} });
+    link.click({ stopPropagation() {} });
+    link.click({ ctrlKey: true, stopPropagation() {} });
+    assert.equal(calls, path === '/reports.html' ? 0 : 2, path);
+  }
+});
+
 test('navigation highlights dashboard sections and limits user management to admins', () => {
   const { document, location, listeners } = setup('/');
   showNavigation('admin');

@@ -7,10 +7,11 @@ import { listReadings, addReading, updateReading, deleteReading, DEFAULT_TARGET 
 import { averageChartPoints, averageReadingTimes, makeChartPoints } from '../public/js/chart-data.js';
 import { mountDashboardChart } from '../public/js/dashboard-chart.js';
 
-function setup({ profile = {}, offline = true, syncPasskeys = async () => {} } = {}) {
+function setup({ profile = {}, offline = true, syncPasskeys = async () => {}, DateClass = Date } = {}) {
   const source = readFileSync(new URL('../public/js/dashboard-page.js', import.meta.url), 'utf8')
     .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '') + '\nglobalThis.DashboardPage = DashboardPage; globalThis.EditReading = EditReading;';
   const store = createMergeableStore(), events = [];
+  let quickLog;
   const context = {
     Component: class {
       constructor(props) { this.props = props; }
@@ -23,12 +24,12 @@ function setup({ profile = {}, offline = true, syncPasskeys = async () => {} } =
     Header() {}, listReadings, addReading, updateReading, deleteReading, DEFAULT_TARGET,
     averageChartPoints, averageReadingTimes, makeChartPoints, mountDashboardChart,
     syncPasskeys,
-    showNavigation: () => () => events.push('navigation-removed'),
+    showNavigation: (role, onQuickLog) => { quickLog = onQuickLog; return () => events.push('navigation-removed'); },
     wireSignOut() {},
     window: {}, location: { hash: '' }, document: { getElementById: () => null },
     confirm: () => true,
     FormData: class { constructor(form) { this.values = form.values; } get(name) { return this.values[name]; } },
-    console
+    Date: DateClass, console
   };
   runInNewContext(source, context);
   const page = new context.DashboardPage({
@@ -37,8 +38,37 @@ function setup({ profile = {}, offline = true, syncPasskeys = async () => {} } =
   });
   page.render();
   page.componentDidMount();
-  return { page, store, events, context };
+  return { page, store, events, context, quickLog: () => quickLog() };
 }
+
+test('quick log refreshes the local time without replacing other inputs or manual edits on save', () => {
+  let now = '2026-01-02T03:04:00.000Z';
+  class LocalDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [now])); }
+    getTimezoneOffset() { return 300; }
+  }
+  const { page, store, quickLog } = setup({ DateClass: LocalDate });
+  const grid = page.render()[3].children.find((child) => child?.props?.class === 'dashboard-grid');
+  const add = grid.children[0];
+  const section = add.type(add.props);
+  const when = { value: '2020-01-01T00:00' };
+  const form = section.children[1];
+  form.children[1].children[1].props.ref(when);
+  const values = { value: '125', notes: 'Breakfast', when: '' };
+  quickLog();
+  assert.equal(when.value, '2026-01-01T22:04');
+  now = '2026-01-02T03:15:00.000Z';
+  quickLog();
+  assert.equal(when.value, '2026-01-01T22:15');
+  when.value = '2026-01-01T21:30';
+  values.when = when.value;
+  page.add({ preventDefault() {}, currentTarget: { values, reset() {}, elements: { namedItem: () => when } } });
+  const reading = listReadings(store)[0];
+  assert.equal(reading.value, 125);
+  assert.equal(reading.notes, 'Breakfast');
+  assert.equal(reading.measuredAt, new LocalDate('2026-01-01T21:30').toISOString());
+  page.componentWillUnmount();
+});
 
 test('Access dashboards do not call the retired passkey API', () => {
   let calls = 0;
