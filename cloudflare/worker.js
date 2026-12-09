@@ -5,6 +5,7 @@ import { syncRequest } from './sync-route.js';
 import { attachSession, closeExpiredOrRevokedSockets, closeUntrackedSessions, expireSessions, filterSyncSockets, revokeSession, scheduleSessionExpiry, validateSessionMessage } from './sync-sessions.js';
 import { getAccessUser, handleApi } from './api.js';
 import { withTransportSecurity } from './security-headers.js';
+import { verifyAccessAssertion } from './access.js';
 
 export class ReadingsDurableObject extends WsServerDurableObject {
   constructor(ctx, env) {
@@ -58,14 +59,14 @@ export class ReadingsDurableObject extends WsServerDurableObject {
           'SELECT user_id, expires_at FROM sessions WHERE id_hash = ? AND expires_at > ?'
         ).bind(hash, Date.now()).first();
         if (revoked || url.pathname !== '/sync/shared' || !session || session.user_id !== userId ||
-            session.expires_at !== expiresAt || session.expires_at <= Date.now()) {
+            session.expires_at < expiresAt || session.expires_at <= Date.now()) {
           return new Response('Unauthorized', { status: 401 });
         }
 
         const response = super.fetch(request);
         if (response.status === 101) {
           const clientId = request.headers.get('sec-websocket-key');
-          if (!attachSession(this.runtimeCtx, clientId, { hash, expiresAt, userId })) {
+          if (!attachSession(this.runtimeCtx, clientId, { hash, expiresAt, userId, accessBound: true })) {
             this.runtimeCtx.getWebSockets().find((socket) => this.runtimeCtx.getTags(socket)?.[0] === clientId)
               ?.close(1011, 'Unable to track session');
           }
@@ -130,10 +131,18 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const localDevelopment = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-    const accessIdentity = await ctx.access?.getIdentity() ??
-      (localDevelopment && typeof env.CF_ACCESS_TEST_EMAIL === 'string'
-        ? { email: env.CF_ACCESS_TEST_EMAIL }
-        : null);
+    let accessIdentity;
+    try {
+      accessIdentity = localDevelopment && typeof env.CF_ACCESS_TEST_EMAIL === 'string'
+        ? { email: env.CF_ACCESS_TEST_EMAIL, exp: Math.floor(Date.now() / 1000) + 3600 }
+        : await verifyAccessAssertion(request, env);
+    } catch (error) {
+      console.error('Cloudflare Access verification error', error);
+      return withTransportSecurity(request, Response.json(
+        { error: 'Cloudflare Access verification is unavailable.' },
+        { status: 503, headers: { 'cache-control': 'no-store' } }
+      ));
+    }
     if (!accessIdentity && !localDevelopment) {
       return withTransportSecurity(request, Response.json(
         { error: 'Cloudflare Access authentication is required.' },
@@ -153,7 +162,7 @@ export default {
 
 async function handleRequest(request, env, accessIdentity) {
   const url = new URL(request.url);
-  if (url.pathname.startsWith('/sync/')) return syncRequest(request, env, accessIdentity?.email);
+  if (url.pathname.startsWith('/sync/')) return syncRequest(request, env, accessIdentity);
   if (url.pathname.startsWith('/api/')) {
     try { return await handleApi(request, env, accessIdentity); }
     catch (error) {
@@ -162,10 +171,10 @@ async function handleRequest(request, env, accessIdentity) {
     }
   }
   if (url.pathname === '/health' && request.method === 'GET') return Response.json({ ok: true });
-  if (url.pathname === '/login.html') {
+  if (url.pathname === '/login' || url.pathname === '/login.html') {
     return Response.redirect(new URL('/', url), 302);
   }
-  if (['/login', '/admin', '/reports', '/security'].includes(url.pathname)) {
+  if (['/admin', '/reports', '/security'].includes(url.pathname)) {
     url.pathname += '.html';
     return new Response(null, { status: 302, headers: { location: url.pathname + url.search } });
   }

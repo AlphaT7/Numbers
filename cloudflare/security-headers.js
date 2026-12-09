@@ -32,7 +32,7 @@ export function withTransportSecurity(request, response) {
     [
       "default-src 'self'",
       "script-src 'self' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/",
-      "style-src 'self' https://fonts.googleapis.com 'sha256-G3WU1AkpQz6cFpq5p61lPDpn1Tvki/WZkOgzzeHjHPk='",
+      "style-src 'self' https://fonts.googleapis.com",
       "style-src-attr 'unsafe-inline'",
       "font-src 'self' https://fonts.gstatic.com",
       "img-src 'self' data:",

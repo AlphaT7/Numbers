@@ -10,6 +10,7 @@ const isOpen = (socket) => socket.readyState === 1;
 const validSession = (session) =>
   session &&
   /^[a-f0-9]{64}$/.test(session.hash) &&
+  session.accessBound === true &&
   Number.isSafeInteger(session.expiresAt) &&
   Number.isSafeInteger(session.userId) && session.userId > 0;
 
@@ -33,7 +34,7 @@ export async function validateSessionMessage(ctx, db, socket, now = Date.now()) 
     'SELECT user_id, expires_at FROM sessions WHERE id_hash = ? AND expires_at > ?'
   ).bind(session.hash, now).first();
   return Boolean(active && active.user_id === session.userId &&
-    active.expires_at === session.expiresAt && active.expires_at > now);
+    active.expires_at >= session.expiresAt && active.expires_at > now);
 }
 
 export function isSyncSocketEligible(ctx, socket, now = Date.now()) {

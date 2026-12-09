@@ -153,7 +153,7 @@ export class DashboardPage extends Component {
     const { profile, session, subscribeStatus } = this.props;
     this.removeNavigation = showNavigation(profile.role);
     wireSignOut(() => session, this.props.onSignOutBusy);
-    if (!this.props.offline) syncPasskeys(profile.id).catch((error) => {
+    if (!this.props.offline && profile.authProvider !== 'cloudflare-access') syncPasskeys(profile.id).catch((error) => {
       if (!this.disposed) this.setState({ passkeyError: `Unable to update offline sign-in: ${error.message}` });
       else console.error('Unable to update offline sign-in:', error);
     });

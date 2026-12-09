@@ -7,7 +7,7 @@ import { listReadings, addReading, updateReading, deleteReading, DEFAULT_TARGET 
 import { averageChartPoints, averageReadingTimes, makeChartPoints } from '../public/js/chart-data.js';
 import { mountDashboardChart } from '../public/js/dashboard-chart.js';
 
-function setup() {
+function setup({ profile = {}, offline = true, syncPasskeys = async () => {} } = {}) {
   const source = readFileSync(new URL('../public/js/dashboard-page.js', import.meta.url), 'utf8')
     .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '') + '\nglobalThis.DashboardPage = DashboardPage; globalThis.EditReading = EditReading;';
   const store = createMergeableStore(), events = [];
@@ -22,7 +22,7 @@ function setup() {
     h: (type, props, ...children) => ({ type, props, children }),
     Header() {}, listReadings, addReading, updateReading, deleteReading, DEFAULT_TARGET,
     averageChartPoints, averageReadingTimes, makeChartPoints, mountDashboardChart,
-    syncPasskeys: async () => {},
+    syncPasskeys,
     showNavigation: () => () => events.push('navigation-removed'),
     wireSignOut() {},
     window: {}, location: { hash: '' }, document: { getElementById: () => null },
@@ -32,13 +32,23 @@ function setup() {
   };
   runInNewContext(source, context);
   const page = new context.DashboardPage({
-    profile: { id: 1, name: 'Synthetic', role: 'member' }, session: { store, status: () => 'offline' }, offline: true,
+    profile: { id: 1, name: 'Synthetic', role: 'member', ...profile }, session: { store, status: () => 'offline' }, offline,
     subscribeStatus: (listener) => { listener('offline'); return () => events.push('status-removed'); }
   });
   page.render();
   page.componentDidMount();
   return { page, store, events, context };
 }
+
+test('Access dashboards do not call the retired passkey API', () => {
+  let calls = 0;
+  const { page } = setup({
+    profile: { authProvider: 'cloudflare-access' }, offline: false,
+    syncPasskeys: async () => { calls++; }
+  });
+  assert.equal(calls, 0);
+  page.componentWillUnmount();
+});
 
 test('dashboard preserves edits, stale conflicts, and listener cleanup', () => {
   const { page, store, events } = setup();

@@ -22,7 +22,7 @@ async function init() {
   const h = new Date().getHours();
   $('greeting').textContent = `${ h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }, ${ me.name }.`;
   removeNavigation = mountNavigation(me.role);
-  if (!offline) syncPasskeys(me.id).catch((error) => {
+  if (!offline && me.authProvider !== 'cloudflare-access') syncPasskeys(me.id).catch((error) => {
     if (active) $('passkey-sync-err').textContent = `Unable to update offline sign-in: ${ error.message }`;
     else console.error('Unable to update offline sign-in:', error);
   });

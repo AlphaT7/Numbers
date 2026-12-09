@@ -13,10 +13,15 @@ export async function hashToken(token) {
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function syncRequest(request, env, accessEmail) {
+export async function syncRequest(request, env, accessIdentity) {
   const url = new URL(request.url);
   if (url.pathname !== '/sync/shared') return new Response('Not found', { status: 404 });
-  if (typeof accessEmail !== 'string' || !accessEmail.trim()) return new Response('Unauthorized', { status: 401 });
+  const accessEmail = accessIdentity?.email;
+  const accessExpiresAt = accessIdentity?.exp * 1000;
+  if (typeof accessEmail !== 'string' || !accessEmail.trim() ||
+      !Number.isSafeInteger(accessExpiresAt) || accessExpiresAt <= Date.now()) {
+    return new Response('Unauthorized', { status: 401 });
+  }
   if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
     return new Response('WebSocket upgrade required', { status: 426 });
   }
@@ -34,7 +39,7 @@ export async function syncRequest(request, env, accessEmail) {
   const id = env.READINGS.idFromName(`user:${await sharedReadingsId(env)}`);
   const headers = new Headers(request.headers);
   headers.set('x-mt-session-hash', await hashToken(token));
-  headers.set('x-mt-session-expires', String(session.expires_at));
+  headers.set('x-mt-session-expires', String(Math.min(session.expires_at, accessExpiresAt)));
   headers.set('x-mt-user-id', String(session.user_id));
   return env.READINGS.get(id).fetch(new Request(request, { headers }));
 }

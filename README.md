@@ -13,15 +13,18 @@ A private blood sugar log for family and friends.
 - **Reports:** signed-in users can generate a summary and chart for a selected period of up to one calendar year, then use **Save as PDF** and choose the browser's PDF destination. Both dates are included in local time; the default is the last 30 calendar days. Reports can include unsynced readings on the device.
 
 ## Run locally
+
 ```
 npm install
 cp .env.example .env     # set ADMIN_PASSWORD (10+ characters)
 npm run dev              # http://localhost:3000
 ```
+
 On first start, if there are no users, the admin from `ADMIN_EMAIL` / `ADMIN_NAME` / `ADMIN_PASSWORD` is created. Remove `ADMIN_PASSWORD` afterwards. Add more people at `/admin.html` (admins only).
 
 ## Where data lives (Node deployment)
-- `DATA_DIR/meridian.db`: accounts, sessions, and one `store_<userId>` table per person holding their readings.
+
+- `DATA_DIR/numbers.db`: accounts, sessions, and one `store_<userId>` table per person holding their readings.
 - Each person's readings sync only on `/sync/<their own id>`. The server checks the session cookie before allowing the connection.
 - Signing out removes the person's data from that device.
 
@@ -30,6 +33,7 @@ unsynced readings. Close other app tabs and retry; an unexpected local database
 schema requires investigation before recovery.
 
 ## Commands
+
 - `npm run create-user -- email "Name" password [admin|member]`: insert directly (run where the SQLite file is).
 - `npm run create-user-sql`: interactive; prints a password-backed SQLite `INSERT`.
 - `npm run create-user-sql -- --cloudflare`: prints a Cloudflare Access account `INSERT` without a password.
@@ -45,26 +49,44 @@ controls are shown. The gate prevents a flash of
 protected UI; API and sync authorization remain server-side.
 
 ## Cloudflare migration (in progress)
-The separate `cloudflare/` Worker implements D1-backed sessions and user
-administration alongside a SQLite-backed TinyBase
-Durable Object for the shared readings. The Node deployment remains unchanged;
-Cloudflare starts with fresh data and does not migrate Node accounts or readings.
+
+The Cloudflare deployment serves the static frontend behind Access. The Worker
+provides D1-backed sessions and user administration; a SQLite-backed TinyBase
+Durable Object stores and syncs shared readings. It does not need a running
+Node.js server. Node.js is used for local tooling and deployment. The separate
+Node deployment remains unchanged; Cloudflare starts with fresh data and does not
+migrate Node accounts or readings.
 
 ### Cloudflare Access sign-in
+
 For the Cloudflare deployment, Cloudflare Access is the only interactive sign-in.
-Create a self-hosted Access application for every public hostname attached to the
-Worker, enable the One-time PIN identity provider, and attach an Allow policy for
+Create a hostname-based self-hosted Access application covering each public
+hostname attached to the Worker, enable an identity provider (such as One-time
+PIN), and attach an Allow policy for
 the email addresses that have accounts in the D1 `users` table. Use a hostname-based
 application rather than Worker-level Access because this app uses WebSocket sync.
-The Worker requires an Access identity, maps its verified email to an existing D1
+The Worker verifies the Access JWT, maps its verified email to an existing D1
 account, and keeps the existing admin/member roles. Emails without an account are
-denied. Requests through an unprotected alternate hostname such as `workers.dev`
-are also rejected by the Worker.
+denied. Protect every enabled hostname, including `workers.dev` and any previews,
+or disable those not in use. Because static assets can be served without invoking
+the Worker, protecting the hostname itself is required.
+
+Set the Worker runtime variables `CF_ACCESS_TEAM_DOMAIN` to the complete Access
+team origin (for example `https://your-team.cloudflareaccess.com`) and
+`CF_ACCESS_AUD` to the Access application's audience tag. These are configuration
+values, not credentials. The Worker checks the JWT signature, issuer, audience,
+and expiry against Access's rotating public keys. If multiple hostnames are used,
+cover them with the same Access application so its audience matches. Requests
+without a valid assertion are rejected; configuration or signing-key retrieval
+errors are logged and return an error rather than granting access.
+The team domain and audience tag are available in the Zero Trust dashboard.
+Set these variables in the Worker's **Settings > Variables and Secrets**; they
+are separate from the local `CF_ACCESS_TEST_EMAIL` simulation.
 
 Create and test the Access application and policy before deploying the Worker
-changes. The application login URL redirects to the dashboard after Access
-authentication. Cloudflare no longer accepts application passwords or passkeys;
-the separate Node deployment keeps its existing password/passkey login.
+changes. The former application login URLs redirect to the dashboard after
+Access authentication. Cloudflare no longer accepts application passwords or
+passkeys; the shared login files remain for the separate Node deployment.
 
 All Cloudflare accounts share the dashboard and reports, including editing and
 deleting readings. Before deploying this version, sync the chosen source account
@@ -89,13 +111,13 @@ deployment continues to use its original per-user stores.
 The Worker serves the frontend as static assets, with API and sync requests
 routed to the Worker. Its app session is only an internal CSRF/sync handle;
 Cloudflare Access is required on every API and WebSocket request. Signing out
-revokes the session's open sync connections and then ends the Access session;
-the Durable Object also checks session expiry and authorization for incoming
-messages. The service worker caches the app shell for offline use.
-The Worker's Content Security Policy permits Cloudflare's automatically
-injected Web Analytics beacon. Its login stylesheet is authorized by hash;
-update the hash in `cloudflare/security-headers.js` when changing the inline
-stylesheet in `public/login.html`.
+revokes the session's open sync connections and then ends the Access session.
+The Durable Object closes each connection no later than its Access token or app
+session expiry and checks session authorization for incoming messages. An open
+connection does not continuously re-evaluate Access policy changes; sign out or
+revoke the app session to close it sooner. The service worker caches the app
+shell for offline use. The Worker's Content Security Policy permits Cloudflare's
+automatically injected Web Analytics beacon.
 
 Production hardening and actual Cloudflare Free CPU and usage limits still need
 validation. Do not deploy it for users or store real readings in it yet.
@@ -139,6 +161,12 @@ requires an explicit `--local` or `--remote` target. You can pass `--persist-to`
 to both `cloudflare:db` and `cloudflare:dev` to use an isolated local state directory.
 For local development, replace `1` with the selected local account's actual
 numeric ID. The local ID need not match the deployed account's ID.
+
+For a **fresh remote** D1 database, review the target database first, then use
+`npm run cloudflare:db -- --remote --file cloudflare\schema.sql` and the
+`create-user-sql -- --cloudflare` command above to create an administrator.
+Apply the generated SQL using `cloudflare:db -- --remote --file <path>`. Do not
+apply the fresh schema to a database with existing data.
 
 Run `npm run cloudflare:check` for a dry-run bundle, and
 `node --test tests\*.test.js` for the regression tests, including an isolated
@@ -205,6 +233,7 @@ Cloudflare Access policies and identity-provider settings remain responsible for
 login protection and MFA.
 
 ## Notes
+
 - Bump `VERSION` in `public/sw.js` whenever you change a cached file, or devices keep the old copy.
 - Readings are not validated on the server (clients write into their own store). The chart ignores malformed entries.
 - Not built yet: family read-only sharing, a target-range editor (defaults 70 to 130 mg/dL, stored as `targetLow` / `targetHigh` values in each person's store).

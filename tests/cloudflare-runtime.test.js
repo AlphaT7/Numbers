@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
+import { createMergeableStore } from 'tinybase';
+import { createWsSynchronizer } from 'tinybase/synchronizers/synchronizer-ws-client';
+import WebSocket from 'ws';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const wrangler = join(root, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
@@ -62,13 +65,57 @@ test('local Worker requires Access for APIs and rejects the retired sign-in rout
     assert.ok(ready, `Worker did not start: ${output}`);
 
     assert.equal((await fetch(base + '/')).status, 200);
-    assert.equal(new URL((await fetch(base + '/login.html', { redirect: 'manual' })).headers.get('location')).pathname, '/');
+    for (const path of ['/login', '/login.html']) {
+      assert.equal(new URL((await fetch(base + path, { redirect: 'manual' })).headers.get('location')).pathname, '/');
+    }
     const profileResponse = await fetch(base + '/api/me');
     assert.equal(profileResponse.status, 200);
     const profile = await profileResponse.json();
     assert.equal(profile.authProvider, 'cloudflare-access');
     const cookie = profileResponse.headers.get('set-cookie').split(';')[0];
     const headers = { cookie, 'x-csrf-token': profile.csrf, 'content-type': 'application/json' };
+    const sockets = [], synchronizers = [];
+    const connect = async (store) => {
+      const ws = new WebSocket(base.replace('http:', 'ws:') + '/sync/shared', {
+        headers: { Cookie: cookie, Origin: base }
+      });
+      sockets.push(ws);
+      const sync = await Promise.race([
+        createWsSynchronizer(store, ws),
+        new Promise((_, reject) => {
+          ws.once('error', reject);
+          ws.once('close', () => reject(new Error('WebSocket closed before sync started')));
+          setTimeout(() => reject(new Error('WebSocket sync timed out')), 10000).unref();
+        })
+      ]);
+      synchronizers.push(sync);
+      await sync.startSync();
+      return sync;
+    };
+    const waitFor = async (predicate) => {
+      for (let i = 0; i < 100; i++) {
+        if (predicate()) return;
+        await new Promise((done) => setTimeout(done, 100));
+      }
+      throw new Error('TinyBase changes did not synchronize');
+    };
+    try {
+      const first = createMergeableStore(), second = createMergeableStore();
+      const firstSync = await connect(first);
+      await connect(second);
+      first.setCell('readings', 'synthetic', 'value', 123);
+      await waitFor(() => second.getCell('readings', 'synthetic', 'value') === 123);
+      await firstSync.destroy();
+      first.setCell('readings', 'synthetic', 'value', 124);
+      await connect(first);
+      await waitFor(() => second.getCell('readings', 'synthetic', 'value') === 124);
+      const third = createMergeableStore();
+      await connect(third);
+      await waitFor(() => third.getCell('readings', 'synthetic', 'value') === 124);
+    } finally {
+      for (const sync of synchronizers) await sync.destroy();
+      for (const ws of sockets) ws.close();
+    }
     for (const [path, body] of [
       ['/api/login', { email: 'admin@example.test', password: 'legacy-password' }],
       ['/api/passkey/login/options', {}],

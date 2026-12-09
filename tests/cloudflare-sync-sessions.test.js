@@ -12,6 +12,8 @@ import {
 } from '../cloudflare/sync-sessions.js';
 
 function socket(clientId, session = null, readyState = 1) {
+  if (session?.__mtSession) session.__mtSession.accessBound = true;
+  else if (session?.hash) session.accessBound = true;
   return {
     clientId,
     readyState,
@@ -50,7 +52,7 @@ function context(sockets) {
 test('stores per-session metadata on the matching hibernating socket', () => {
   const sockets = [socket('client-a'), socket('client-b')];
   const ctx = context(sockets);
-  const session = { hash: 'a'.repeat(64), userId: 42, expiresAt: Date.now() + 60_000 };
+  const session = { hash: 'a'.repeat(64), userId: 42, expiresAt: Date.now() + 60_000, accessBound: true };
 
   assert.equal(attachSession(ctx, 'client-b', session), true);
   assert.equal(sockets[0].deserializeAttachment(), null);
@@ -62,7 +64,7 @@ test('stores per-session metadata on the matching hibernating socket', () => {
 test('preserves previous socket attachment metadata when adding session data', () => {
   const sockets = [socket('client', { tinybase: 'metadata' })];
   const ctx = context(sockets);
-  attachSession(ctx, 'client', { hash: 'a'.repeat(64), userId: 42, expiresAt: Date.now() + 60_000 });
+  attachSession(ctx, 'client', { hash: 'a'.repeat(64), userId: 42, expiresAt: Date.now() + 60_000, accessBound: true });
   const stored = sockets[0].deserializeAttachment();
   assert.equal(stored.tinybase, 'metadata');
   assert.equal(stored.__mtSession.hash, 'a'.repeat(64));
@@ -113,7 +115,9 @@ test('alarm closes expired sessions while leaving other sessions connected', asy
 });
 
 test('closes legacy sockets without persisted session metadata', async () => {
-  const sockets = [socket('legacy')];
+  const legacy = socket('legacy', { __mtSession: { hash: 'a'.repeat(64), userId: 42, expiresAt: Date.now() + 60_000 } });
+  delete legacy.session.__mtSession.accessBound;
+  const sockets = [legacy];
   const ctx = context(sockets);
   await closeUntrackedSessions(ctx);
   assert.deepEqual(sockets[0].closed, { code: 1008, reason: 'Session authorization required' });
@@ -126,7 +130,7 @@ test('checks current database and revocation state on every message', async () =
   const session = { hash, userId: 42, expiresAt: now + 60_000 };
   const ctx = context([socket('client', { __mtSession: session })]);
   const db = { prepare() { return { bind() { return { async first() {
-    return { user_id: 42, expires_at: session.expiresAt };
+    return { user_id: 42, expires_at: session.expiresAt + 60_000 };
   } }; } }; } };
 
   assert.equal(await validateSessionMessage(ctx, db, ctx.getWebSockets()[0], now), true);
