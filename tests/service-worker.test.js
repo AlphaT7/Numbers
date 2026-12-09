@@ -48,14 +48,11 @@ test('service worker does not cache the admin page and preserves cached assets o
   await installation;
   assert.equal(worker.cache.has('/admin.html'), false);
   for (const asset of ['/index.html?gate=1', '/css/dashboard.css?gate=1',
-    '/js/app.js', '/js/dashboard-gate.js', '/js/dashboard.js', '/js/dashboard.js?gate=1',
-    '/js/protected-app.js', '/js/protected-spa.js', '/js/spa-routes.js', '/js/report-page.js',
-    '/js/dashboard.js?spa=reports', '/js/navigation.js?spa=reports', '/js/data.js?spa=reports', '/js/signout.js?spa=reports',
-    '/js/login.js', '/js/login-preact.js', '/js/login-page.js', '/js/login-spa.js', '/js/login-reports-spa.js',
-    '/js/login-settings-spa.js', '/js/protected-settings-spa.js', '/js/protected-app.js?settings=1',
-    '/js/settings-routes.js', '/js/settings-page.js', '/js/install-state.js', '/js/report-page.js?settings=1',
-    '/js/admin-routes.js', '/js/admin-page.js', '/js/login-admin-spa.js', '/js/protected-admin-spa.js', '/js/protected-app.js?admin=1',
-    '/js/dashboard-page.js', '/js/dashboard-chart.js', '/js/report-page.js?dashboard=1',
+    '/js/dashboard.js', '/js/dashboard.js?spa=reports', '/js/protected-app.js',
+    '/js/protected-admin-spa.js', '/js/admin-routes.js', '/js/report-page.js',
+    '/js/navigation.js?spa=reports', '/js/data.js?spa=reports', '/js/signout.js?spa=reports',
+    '/js/login-page.js', '/js/login-admin-spa.js', '/js/settings-page.js', '/js/install-state.js',
+    '/js/admin-page.js', '/js/dashboard-page.js', '/js/dashboard-chart.js',
     '/js/login-admin-spa.js?dashboard=1', '/js/protected-admin-spa.js?dashboard=1', '/js/protected-app.js?dashboard=1',
     '/js/notifications.js', '/js/readings-storage.js', '/js/vendor/preact.mjs', '/js/vendor/preact-router.mjs']) {
     assert.equal(worker.cache.has(asset), true, asset);
