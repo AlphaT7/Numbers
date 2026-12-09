@@ -34,6 +34,13 @@ async function dispatch(handler, request) {
   return result;
 }
 
+test('pages request the Access-protected manifest with credentials', () => {
+  for (const page of ['index', 'login', 'admin', 'reports', 'security']) {
+    const html = readFileSync(new URL(`../public/${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /<link\s+rel="manifest"\s+href="\/manifest\.webmanifest"\s+crossorigin="use-credentials"\s*\/?>/, page);
+  }
+});
+
 test('service worker does not cache the admin page and preserves cached assets offline', async () => {
   const worker = setup(async () => { throw new Error('offline'); });
   let installation;
