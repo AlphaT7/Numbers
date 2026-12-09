@@ -80,8 +80,9 @@ cover them with the same Access application so its audience matches. Requests
 without a valid assertion are rejected; configuration or signing-key retrieval
 errors are logged and return an error rather than granting access.
 The team domain and audience tag are available in the Zero Trust dashboard.
-Set these variables in the Worker's **Settings > Variables and Secrets**; they
-are separate from the local `CF_ACCESS_TEST_EMAIL` simulation.
+Both Wrangler configurations contain the current deployment's values; keep them
+in sync with any dashboard changes. They are separate from the local
+`CF_ACCESS_TEST_EMAIL` simulation.
 
 Create and test the Access application and policy before deploying the Worker
 changes. The former application login URLs redirect to the dashboard after
@@ -93,12 +94,14 @@ deleting readings. Before deploying this version, sync the chosen source account
 on all its devices, back up your data, and identify its numeric user ID from the
 Cloudflare D1 `users` table (for example, `npm run cloudflare:db -- --remote
 --command "SELECT id,email FROM users"`). Set the Worker runtime variable
-`SHARED_READINGS_SOURCE_ID` to that ID in **Workers & Pages > numbers >
-Settings > Variables and Secrets**. This points the shared dashboard at that
+`SHARED_READINGS_SOURCE_ID` to that ID in both Wrangler configurations and, if
+editing it there, in **Workers & Pages > numbers > Settings > Variables and
+Secrets**. This points the shared dashboard at that
 account's existing Durable Object; it does not copy other users' old readings.
 The source account cannot be removed while it is configured. Do not change this
 ID after sharing begins: choosing a different ID switches to a different store.
-`keep_vars` preserves dashboard variables across Wrangler deployments.
+The current configurations use source ID `1`; `keep_vars` preserves other
+dashboard variables across Wrangler deployments.
 
 Each user has a separate local cache of the shared data. Old per-user device
 caches are not merged or deleted by the upgrade; offline changes that were not

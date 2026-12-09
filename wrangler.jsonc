@@ -6,6 +6,11 @@
   "workers_dev": true,
   "send_metrics": false,
   "keep_vars": true,
+  "vars": {
+    "CF_ACCESS_AUD": "c25cd159c07459a154b0e98d4b4ab849d39e9da1fa0a797f21c3b30e99399cab",
+    "CF_ACCESS_TEAM_DOMAIN": "https://winterswebs.cloudflareaccess.com",
+    "SHARED_READINGS_SOURCE_ID": "1"
+  },
   "assets": {
     "directory": "public",
     "binding": "ASSETS",
